@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "picovlm"
+version = "0.0.1"
+description = "A small vision-language model, one GPU, from scratch."
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{name = "Wu Siyuan"}]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["picovlm*"]
