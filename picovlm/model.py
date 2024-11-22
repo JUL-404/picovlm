@@ -41,9 +41,29 @@ class PicoVLM(nn.Module):
         if img_token is None:
             return text_embeds
 
-        mask = (input_ids == img_token)
-        text_embeds[mask] = vis.mean(dim=1).to(text_embeds.dtype)
-        return text_embeds
+        # Expand: each <image> token is replaced by N visual tokens.
+        # Assumes the tokenizer inserted exactly one <image> per image.
+        out = []
+        for b in range(input_ids.size(0)):
+            ids = input_ids[b]
+            emb = text_embeds[b]
+            img_pos = (ids == img_token).nonzero(as_tuple=True)[0]
+            if img_pos.numel() == 0:
+                out.append(emb)
+                continue
+            # single-image path (good enough for now)
+            pos = int(img_pos[0].item())
+            merged = torch.cat(
+                [emb[:pos], vis[b].to(emb.dtype), emb[pos + 1:]], dim=0
+            )
+            out.append(merged)
+
+        # pad to max len in batch
+        max_len = max(e.size(0) for e in out)
+        padded = text_embeds.new_zeros(input_ids.size(0), max_len, text_embeds.size(-1))
+        for b, e in enumerate(out):
+            padded[b, : e.size(0)] = e
+        return padded
 
     def forward(self, input_ids, pixel_values=None, labels=None, attention_mask=None):
         inputs_embeds = self._embed_inputs(input_ids, pixel_values)
