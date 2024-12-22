@@ -1,0 +1,23 @@
+model:
+  vision_model_name: google/siglip-base-patch16-224
+  llm_model_name: TinyLlama/TinyLlama-1.1B-Chat-v1.0
+  image_size: 224
+  patch_size: 16
+  projector_type: mlp2x_gelu
+  dtype: bfloat16
+
+train:
+  lr: 1.0e-4
+  warmup: 200
+  steps: 5000
+  batch_size: 16
+  grad_accum: 4
+  freeze_vision: true
+  freeze_llm: true    # stage 1: only projector
+  save_every: 500
+  output_dir: checkpoints/pretrain
+
+data:
+  path: data/llava_pretrain.jsonl
+  image_root: data/images
+  max_length: 1024
