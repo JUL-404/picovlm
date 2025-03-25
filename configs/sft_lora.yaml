@@ -1,0 +1,26 @@
+model:
+  vision_model_name: google/siglip-base-patch16-224
+  llm_model_name: TinyLlama/TinyLlama-1.1B-Chat-v1.0
+  projector_type: mlp2x_gelu
+  dtype: bfloat16
+
+lora:
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+  r: 8
+  alpha: 16
+  dropout: 0.05
+
+train:
+  lr: 2.0e-4
+  warmup: 100
+  steps: 8000
+  batch_size: 8
+  grad_accum: 4
+  wd: 0.0
+  save_every: 1000
+  output_dir: checkpoints/sft
+
+data:
+  path: data/llava_sft.jsonl
+  image_root: data/images
+  max_length: 1536
