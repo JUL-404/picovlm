@@ -12,31 +12,51 @@ def generate(
     attention_mask: torch.Tensor = None,
     max_new_tokens: int = 64,
     temperature: float = 0.0,
+    top_p: float = 1.0,
     eos_token_id: int = None,
 ):
-    """Greedy when temperature == 0, else multinomial sampling."""
+    """Greedy when temperature == 0, else temperature + top-p sampling.
+
+    Uses the underlying LLM's built-in KV cache on the 2nd step onward — the
+    first step has to run the full image-spliced sequence, after that we only
+    feed one token at a time.
+    """
     model.eval()
-    generated = input_ids
-    for _ in range(max_new_tokens):
-        out = model(
-            input_ids=generated,
-            pixel_values=pixel_values,
-            attention_mask=attention_mask,
-        )
-        logits = out.logits[:, -1, :]
-        if temperature > 0:
-            probs = torch.softmax(logits / temperature, dim=-1)
-            next_tok = torch.multinomial(probs, num_samples=1)
-        else:
-            next_tok = logits.argmax(dim=-1, keepdim=True)
-        generated = torch.cat([generated, next_tok], dim=-1)
-        if attention_mask is not None:
-            attention_mask = torch.cat(
-                [attention_mask, attention_mask.new_ones(attention_mask.size(0), 1)],
-                dim=-1,
-            )
+    # first step: full pass with image
+    out = model(
+        input_ids=input_ids,
+        pixel_values=pixel_values,
+        attention_mask=attention_mask,
+    )
+    logits = out.logits[:, -1, :]
+    next_tok = _sample(logits, temperature, top_p)
+    generated = torch.cat([input_ids, next_tok], dim=-1)
+    past = getattr(out, "past_key_values", None)
+
+    for _ in range(max_new_tokens - 1):
         if eos_token_id is not None and (next_tok == eos_token_id).all():
             break
-        # after first step the image is already spliced in; drop it
-        pixel_values = None
+        # subsequent steps: feed only the last token, rely on KV cache
+        llm_out = model.llm(input_ids=next_tok, past_key_values=past, use_cache=True)
+        past = llm_out.past_key_values
+        next_tok = _sample(llm_out.logits[:, -1, :], temperature, top_p)
+        generated = torch.cat([generated, next_tok], dim=-1)
     return generated
+
+
+def _sample(logits: torch.Tensor, temperature: float, top_p: float) -> torch.Tensor:
+    if temperature <= 0:
+        return logits.argmax(dim=-1, keepdim=True)
+    logits = logits / temperature
+    if top_p < 1.0:
+        sorted_logits, sorted_idx = torch.sort(logits, descending=True, dim=-1)
+        probs = torch.softmax(sorted_logits, dim=-1)
+        cum = probs.cumsum(dim=-1)
+        mask = cum > top_p
+        # shift so we always keep at least one
+        mask[..., 1:] = mask[..., :-1].clone()
+        mask[..., 0] = False
+        sorted_logits[mask] = float("-inf")
+        logits = torch.zeros_like(logits).scatter(-1, sorted_idx, sorted_logits)
+    probs = torch.softmax(logits, dim=-1)
+    return torch.multinomial(probs, num_samples=1)
