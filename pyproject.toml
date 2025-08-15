@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.9"
 authors = [{name = "Wu Siyuan"}]
 
+[project.scripts]
+picovlm-chat = "scripts.inference:main"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["picovlm*"]
