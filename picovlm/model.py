@@ -67,6 +67,18 @@ class PicoVLM(nn.Module):
 
     def forward(self, input_ids, pixel_values=None, labels=None, attention_mask=None):
         inputs_embeds = self._embed_inputs(input_ids, pixel_values)
+
+        # Input IDs were length L, after splicing image tokens the sequence is
+        # L' = L + (n_vis - 1). Labels and attention mask need to match.
+        if pixel_values is not None and inputs_embeds.size(1) != input_ids.size(1):
+            new_len = inputs_embeds.size(1)
+            if attention_mask is not None:
+                pad = new_len - attention_mask.size(1)
+                attention_mask = torch.nn.functional.pad(attention_mask, (pad, 0), value=1)
+            if labels is not None:
+                pad = new_len - labels.size(1)
+                labels = torch.nn.functional.pad(labels, (pad, 0), value=-100)
+
         return self.llm(
             inputs_embeds=inputs_embeds,
             attention_mask=attention_mask,
