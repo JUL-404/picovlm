@@ -11,6 +11,7 @@ import torch.nn as nn
 from transformers import AutoModelForCausalLM
 
 from .config import PicoVLMConfig
+from .utils import dtype_from_str
 from .vision import VisionEncoder
 from .projector import build_projector
 
@@ -19,13 +20,16 @@ class PicoVLM(nn.Module):
     def __init__(self, config: PicoVLMConfig):
         super().__init__()
         self.config = config
-        self.vision = VisionEncoder(config.vision_model_name)
-        self.llm = AutoModelForCausalLM.from_pretrained(config.llm_model_name)
+        dtype = dtype_from_str(config.dtype)
+        self.vision = VisionEncoder(config.vision_model_name).to(dtype)
+        self.llm = AutoModelForCausalLM.from_pretrained(
+            config.llm_model_name, torch_dtype=dtype
+        )
         self.projector = build_projector(
             config.projector_type,
             self.vision.hidden_size,
             self.llm.config.hidden_size,
-        )
+        ).to(dtype)
 
     def _embed_inputs(self, input_ids, pixel_values):
         text_embeds = self.llm.get_input_embeddings()(input_ids)
