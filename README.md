@@ -85,6 +85,21 @@ configs/
   sft_lora.yaml
 ```
 
+## FAQ
+
+**Why build this instead of using LLaVA?** Reading LLaVA takes a day. Reading
+this takes an hour. If you want to understand what actually happens inside a
+VLM — how tokens are spliced, how the projector is trained first, how LoRA
+plugs into the LLM — a small self-contained repo is more useful than
+downloading a research codebase.
+
+**Does it compete with LLaVA?** No. With 1.1B params and LLaVA-pretrain data
+it is noticeably worse. With more data and SFT it gets to something useful
+for simple image captioning / VQA on common objects.
+
+**Can I swap the LLM?** Yes — see the presets in `picovlm/config.py`. Qwen2
+and Phi-2 both work out of the box.
+
 ## Status
 
 Early but functional. Not trying to beat the leaderboard — trying to be a
