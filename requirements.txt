@@ -1,5 +1,5 @@
-torch>=2.2,<2.6
-transformers>=4.44,<4.50
+torch>=2.2,<2.7
+transformers>=4.44,<4.52
 pillow
 numpy
 pyyaml
